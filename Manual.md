@@ -98,41 +98,35 @@ Abaixo segue um diagramático que ilustra a organização modular do projeto
 
 ```mermaid
 flowchart LR
-    subgraph User["Usuário / Sistemas Integradores"]
-        CLI[CLI]:::iface
-        API[API Python]:::iface
+    subgraph USER["Usuário / Sistemas Integradores"]
+        CLI[CLI]
+        API[API Python]
     end
 
-    CLI --> CORE
-    API --> CORE
-
-    subgraph CORE["Core (Domínio e Serviços)"]
-        CORE[Runner / Orquestração]
+    subgraph CORE_SG["Core (Domínio e Serviços)"]
+        RUN[Runner / Orquestração]
         NORM[Normalização & Deduplicação]
         CJ[Cursores & Jobs]
     end
 
-    subgraph PROV["Providers (por rede)"]
-        P1[Bluesky]:::prov
-        Pn[Outros]:::prov
+    subgraph PROV_SG["Providers (por rede)"]
+        P1[Bluesky]
+        Pn[Outros]
     end
 
-    CORE --> P1
-    CORE --> Pn
+    subgraph DB_SG["Repositório (ORM Django)"]
+        DB[(SQLite - padrão)]
+    end
+
+    CLI --> RUN
+    API --> RUN
+    RUN --> P1
+    RUN --> Pn
     P1 --> NORM
     Pn --> NORM
     NORM --> CJ
-
-    subgraph DB["Repositório (ORM Django)"]
-        SQLITE[(SQLite - padrão)]:::db
-    end
-
-    NORM --> SQLITE
-    CJ --> SQLITE
-
-    classDef iface fill:#f7f7ff,stroke:#666,stroke-width:1px;
-    classDef prov fill:#fff7e6,stroke:#a86700,stroke-width:1px;
-    classDef db fill:#eef2f7,stroke:#1f4e79,stroke-width:1px;
+    NORM --> DB
+    CJ --> DB
 ```
 
 ### Entidades principais
