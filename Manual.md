@@ -86,56 +86,55 @@ Esta seção contempla documentações mais detalhadas sobre arquitetura, organi
 O sonec organiza a coleta, normalização, persistência e consulta de postagens por meio de um núcleo de domínio (core) que orquestra providers especializados. Na versão atual, a inicialização do ambiente, a coleta, o status e a consulta são realizados pela API Python (ou pelos scripts de exemplo). As consultas operam diretamente sobre o repositório canônico via ORM do Django, sem necessidade de arquivos intermediários. O core aplica deduplicação, mantém cursores incrementais e registra jobs de coleta. A persistência padrão é em SQLite com inicialização autônoma.
 
 ### Módulos e responsabilidades
-O desenho modular foi implementado com isolamento claro de responsabilidades e nomes de módulos explícitos.
+Esta seção resume, de forma direta, o que cada módulo faz.
 
-- `sonec/cli.py` (CLI): interface Typer em evolução (não estável). Recomenda‑se utilizar a API Python para inicialização e demais operações.
-- `sonec/api.py` (API Python): superfície pública para scripts. Funções:
-  - `configure(db_url)`: configura Django e aplica migrações (SQLite por padrão).
-  - `collect(...)`: orquestra providers, normaliza e persiste, mantém `Cursor` e `FetchJob`.
-  - `query("posts", ...)`: consulta canônica com paginação por keyset (`created_at`, `id`).
-  - `status(...)`: snapshot de cursores e jobs recentes.
-- `sonec/core` (Domínio/Modelos): app Django com o esquema canônico e migrações. Modelos: `Provider`, `Source`, `Author`, `Post`, `Media`, `FetchJob`, `Cursor`.
-- `sonec/providers/base.py` (contratos): exceções padronizadas, estruturas canônicas (`Author`, `Post`, `Metrics`, `Entities`, `Media`) e interfaces (`ProviderOptions`, `ProviderSession`, `FetchBatch`, `Provider`).
-- `sonec/providers/registry.py` (registro): mapeamento nome→provider e resolução (`available`, `register`, `resolve`).
-- `sonec/providers/bluesky.py` (provider): implementação do Bluesky. Suporta busca por termo (`searchPosts`) e feed de autor, com autenticação opcional via App Password (env `BSKY_IDENTIFIER`, `BSKY_APP_PASSWORD`) usando `Bearer` em `api.bsky.app`.
-- `sonec/utils` (utilitários): `utils.time` (RFC 3339/UTC) e `utils.pagination` (tokens de keyset `after_key`).
+- `sonec/api.py` (API Python): ponto de integração para scripts.
+  - `configure(db_url)`: configura o Django e o banco (SQLite por padrão).
+  - `collect(...)`: chama o provider, converte itens para o modelo canônico e grava no banco; atualiza `Cursor` e `FetchJob`.
+  - `query("posts", ...)`: retorna posts ordenados por recência com paginação por keyset.
+  - `status(...)`: retorna um resumo de cursores e jobs recentes.
+- `sonec/core/models.py`: define o esquema canônico (tabelas, chaves e índices) e migrações do Django.
+- `sonec/providers/base.py`: define o contrato de provider, estruturas canônicas e exceções padronizadas.
+- `sonec/providers/registry.py`: registra e resolve providers por nome.
+- `sonec/providers/bluesky.py`: provider do Bluesky (busca por termo e feed de autor); suporta autenticação via App Password quando disponível.
+- `sonec/utils/time.py`: análise e formatação de timestamps (UTC/RFC 3339).
+- `sonec/utils/pagination.py`: codificação/decodificação de tokens de paginação por keyset (`after_key`).
+- `sonec/cli.py` (opcional/experimental): interface de linha de comando em evolução; recomenda‑se usar a API.
 
 Diagrama de organização (módulos implementados)
 
 ```mermaid
 flowchart LR
-  subgraph API_SG["API (sonec/api.py)"]
-    CFG[configure]
-    COL[collect]
-    QRY[query]
-    ST[status]
-  end
+  %% API
+  api_cfg["sonec.api.configure"]
+  api_col["sonec.api.collect"]
+  api_qry["sonec.api.query"]
+  api_st["sonec.api.status"]
 
-  subgraph CORE_SG["Core (sonec.core + utils)"]
-    MODELS["models.py (esquema canônico)"]
-    UTIL["utils: time, pagination"]
-    RUN["orquestração de coleta"]
-  end
+  %% Core / ORM / Utils
+  core_models["sonec.core.models"]
+  util_time["sonec.utils.time"]
+  util_pag["sonec.utils.pagination"]
+  db["Django ORM / sqlite3"]
 
-  subgraph PROV_SG["Providers (sonec.providers)"]
-    BASE["base (contratos)"]
-    REG[registry]
-    BSKY["bluesky (App Password opcional)"]
-  end
+  %% Providers
+  prov_reg["sonec.providers.registry"]
+  prov_base["sonec.providers.base"]
+  prov_bsky["sonec.providers.bluesky.BlueskyProvider"]
 
-  subgraph DB_SG["Repositório (ORM Django)"]
-    DB[(SQLite por padrão)]
-  end
+  %% Ligações
+  api_cfg --> core_models
+  api_col --> prov_reg
+  prov_reg --> prov_bsky
+  api_col --> core_models
+  api_qry --> core_models
+  api_st  --> core_models
+  core_models --> db
 
-  CFG --> MODELS
-  COL --> REG
-  REG --> BSKY
-  BSKY --> RUN
-  RUN --> MODELS
-  QRY --> MODELS
-  ST --> MODELS
-  MODELS --> DB
-  UTIL -. suporte .- QRY
+  %% Utilidades usadas por API/Providers
+  api_qry -. keyset .- util_pag
+  api_qry -. tempo .- util_time
+  prov_bsky -. tempo .- util_time
 ```
 
 ### Entidades principais
