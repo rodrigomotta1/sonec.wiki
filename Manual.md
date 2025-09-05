@@ -2,29 +2,29 @@
 
 ## Descrição inicial
 
-O `sonec` é um pacote Python baseado em Django, concebido para coletar postagens de diferentes redes sociais e armazená-las de forma padronizada em um banco de dados local, simplificando o acesso posterior a esses dados para análises e aplicações diversas. O objetivo principal é diminuir o *overhead* de trabalho que geralmente pesquisadores da área precisam ter para configurar onde armazenar e como consultar os dados coletados. Com sua arquitetura, o `sonec` tenta oferecer um meio mais simples de rapidamente começar a coletar e armazenar dados de redes sociais, com o mínimo de configuração necessária.
+O `sonec` é um pacote Python baseado em Django destinado à coleta de postagens de redes sociais e ao armazenamento em modelo canônico, simplificando o acesso posterior para análise. O objetivo é reduzir o esforço de configuração normalmente necessário para definir persistência e consultas. A arquitetura visa uma experiência de início rápido, com configuração mínima.
 
 ### Funções específicas relevantes
-- Rotinas de coleta de postagens a partir de múltiplos provedores (ex.: Bluesky, X/Twitter, Reddit, YouTube...).
+- Coleta por meio de providers. Na versão atual, há implementação para o Bluesky; novos providers podem ser adicionados seguindo o contrato do projeto.
 
 - Persistência automática e transparente dos dados em um banco de dados SQLite (ou outro banco compatível com Django).
 
-- CLI para inicialização, coleta, monitoramento de status e exportação de dados.
+- CLI em evolução (não estável). Recomenda‑se utilizar a API Python para inicialização e demais operações; comandos adicionais serão incorporados em versões futuras.
 
 - API Python que permite integrar coletores e dados em scripts e outros sistemas.
 
-- Mecanismos internos de deduplicação, rastreamento de cursores e exportação em formatos comuns (CSV, NDJSON).
+- Mecanismos internos de deduplicação e rastreamento de cursores. Exportação em arquivos não constitui o fluxo principal.
 
 ### Usuários alvo
-O programa foi concebido primordialmente para pesquisadores da área de comunicação social e informática, analistas de dados e desenvolvedores interessados em coletar e organizar dados de redes sociais de forma unificada, com baixa barreira de entrada e sem necessidade de configurar manualmente bancos ou pipelines complexos.
+Destina-se a pesquisadoras(es), analistas de dados e desenvolvedoras(es) interessados em coletar e organizar dados de redes sociais de forma unificada, com baixa barreira de entrada e sem necessidade de configurar manualmente bancos ou pipelines complexos.
 
 ### Natureza do programa
-O `sonec` é uma **ferramenta utilitária modular**, com potencial de evoluir para uma biblioteca mais ampla de coletores de redes sociais. Inicialmente, pode ser encarado como uma **prova de conceito** (PoC) estruturada para coleta unificada de *posts*, mas já utilizável em cenários reais de pesquisa e prototipagem.
+O `sonec` é uma ferramenta utilitária modular, com potencial de evolução para uma biblioteca mais ampla de coletores. A versão atual constitui uma prova de conceito estruturada para coleta unificada de postagens, utilizável em cenários reais de pesquisa e prototipagem.
 
 ### Ressalvas
-- A implementação inicial cobre apenas o provedor Bluesky, que por sua natureza é público e não exige autenticação para coleta. A coleta sobre outras redes exige a implementação de *providers* específicos para cada uma, de forma que a arquitetura do sistema está facilitada para receber essas implementações com o tempo
+- A implementação atual cobre o provider Bluesky. O endpoint público pode impor restrições e exigir autenticação; o provider suporta autenticação via App Password. A coleta em outras redes requer a implementação de providers específicos.
 
-- O desempenho é adequado para coleta em pequena/média escala; para cargas muito grandes, será necessário adaptar a arquitetura para aceitar do usuário uma conexão a um banco de dados pessoal do utilizador. Sobre ele, seriam necessárias otimizações de armazenamento e consulta (índices) para viabilizar a análise sobre os dados (pensando na quantidade da ordem de dezenas de milhões de *posts* a serem consultados)
+- O desempenho é adequado para pequena e média escala. Para cargas muito grandes, recomenda-se utilizar bancos mais robustos (por exemplo, PostgreSQL) e aplicar otimizações adicionais (índices e ajustes de consulta).
 
 - A persistência padrão é em SQLite, o que simplifica a instalação mas não é ideal para ambientes de produção de grande porte.
 
@@ -36,36 +36,36 @@ Esta seção inclui cenários de uso, positivo e negativos, seguindo o proposto 
 
 ### Cenário Positivo 1 — Pesquisadora em Comunicação
 
-Marina é doutoranda em comunicação social e precisa analisar postagens do Bluesky relacionadas a um evento político. Ela instala o sonec, executa sonec collect bluesky --source evento2025, e logo após acessa sonec query posts --provider bluesky --since 2025-05-01. O comando retorna diretamente as postagens relevantes em formato tabular na tela, e, pela API Python, ela consegue receber esses mesmos dados como objetos para usar em sua análise estatística. Marina percebe que não precisou lidar com exportações ou formatações intermediárias: o sonec cuida do armazenamento e expõe consultas diretas, prontas para análise.
+Uma pesquisadora de comunicação precisa analisar postagens do Bluesky relacionadas a um evento político. Ela prepara o ambiente de dados por meio da API Python, realiza uma coleta orientada por termo de busca e, em seguida, consulta o repositório canônico para obter os registros normalizados mais recentes. Os resultados são acessados diretamente como objetos/linhas projetadas via ORM, prontos para análise estatística, sem a necessidade de exportações intermediárias.
 
 ### Cenário Positivo 2 — Desenvolvedor Extensível
 
-Rafael é desenvolvedor e quer trabalhar com dados do Reddit. O sonec ainda não possui um provider oficial, mas a documentação mostra como estender a interface de coleta. Ele implementa uma classe derivada da base de coletores, registra o novo provider e executa sonec collect reddit --subreddit python. Depois, testa rapidamente com sonec query posts --provider reddit --limit 10, obtendo resultados já normalizados no modelo canônico. Ele integra isso em seu código Python chamando sonec.query("posts", provider="reddit"), sem jamais precisar interagir diretamente com o banco subjacente.
+Um desenvolvedor deseja trabalhar com dados de uma rede ainda não suportada oficialmente. Com base no contrato de provider, ele implementa um conector para a nova rede, realiza o registro no mecanismo interno de providers e valida a coleta e a consulta por meio da API Python. Os dados passam a ser normalizados segundo o modelo canônico e ficam imediatamente disponíveis para análise, sem manipulação direta do banco.
 
 ### Cenário Negativo 1 — Escala além do planejado
 
-Ana, pesquisadora sênior, decide usar o sonec para coletar dezenas de milhões de postagens em múltiplos provedores. Ela roda a coleta em seu notebook, mas logo nota lentidão nas consultas sonec query devido às limitações do SQLite. A documentação já a orienta: em cenários de grande volume é esperado configurar o sonec para apontar para um banco PostgreSQL, garantindo melhor escalabilidade e performance. Sem isso, as consultas continuam funcionando, mas podem ficar muito lentas.
+Uma pesquisadora sênior da comunicação social decide usar o sonec para coletar dezenas de milhões de postagens em múltiplos provedores. Ela roda a coleta em seu notebook, mas logo nota lentidão nas consultas devido às limitações do SQLite. A documentação já a orienta: em cenários de grande volume é esperado configurar o sonec para apontar para um banco PostgreSQL, garantindo melhor escalabilidade e performance. Sem isso, as consultas continuam funcionando, mas podem ficar muito lentas.
 
 ### Cenário Negativo 2 — Uso inesperado de API
 
-Carlos, estudante, tenta usar o sonec para coletar vídeos completos do YouTube. Ele executa sonec collect youtube esperando baixar a mídia, mas recebe uma mensagem clara de erro: o programa informa que apenas metadados das postagens estão disponíveis para consulta via sonec query, e não os arquivos de mídia. Carlos compreende a limitação e redireciona seu esforço para analisar títulos, descrições e estatísticas, usando o sonec para consultas de dados estruturados.
+Um estudante de informática, tenta usar o sonec para coletar vídeos completos do YouTube. Ele executa a coleta utilizando o *provider* do YouTube, esperando baixar a mídia, mas recebe uma mensagem clara de erro: o programa informa que apenas metadados das postagens estão disponíveis para consulta, e não os arquivos de mídia. Carlos compreende a limitação e redireciona seu esforço para analisar títulos, descrições e estatísticas, usando o sonec para consultas de dados estruturados.
 
 ## Requisitos
 Esta seção lista os requisitos funcionais e não-funcionais especificados pro projeto
 
 ### Requisitos funcionais
 - **RF01:** O sistema deve permitir a coleta de postagens de diferentes redes sociais por meio de *providers* especializados
-- **RF02:** Inicialmente, o sistema deve dar suporte a coleta e armazenamento de postagens realizadas na rede Blueksy
+- **RF02:** Inicialmente, o sistema deve dar suporte à coleta e armazenamento de postagens realizadas na rede Bluesky
 - **RF03:** A coleta deve registrar também metadados relevantes como autor, data de publicação, métricas de engajamento, e qualquer outra informação adicional que estiver disponível em cada rede
 - **RF04:** O sistema deve persistir postagens coletadas em um modelo canônico único, independente do provedor
 - **RF05:** O sistema deve oferecer meios de consulta ao banco de dados que persiste os dados coletados de cada rede
-- **RF06:** O sistema deve oferecer meios de observar o status de consultas agendas e volume de dados corrente
+- **RF06:** O sistema deve oferecer meios de observar o status de execuções de coleta (jobs) e o volume de dados corrente
 - **RF07:** O sistema deve expor funções para integração com scripts externos, visando facilidade de uso em diferentes ambientes de pesquisa
 - **RF08:** Os resultados de consultas sobre o banco devem ser retornados como objetos Python/Django, de forma que o usuário possa posteriormente decidir o que fazer com os dados retornados
 - **RF09:** O sistema deve registrar cursores de coleta para suportar coletas incrementais
 - **RF10:** Cada *job* de coleta deve ser identificado, armazenando estatísticas da coleta, como tempo estimado, tempo passado, volume de itens, status e falhas.
-- **RF11:** O sistema deve permitir consultas sobre entidades canônicas via CLI/API, abstraindo manipulação direta do banco (ainda que seja possível realizar manipulação direta)
-- **RF12:** O sistema não pode aceitar consultas que não especifiquem um Provider e uma janela de tempo em uma consulta padrão
+- **RF11:** O sistema deve permitir consultas sobre entidades canônicas via API, abstraindo manipulação direta do banco (comandos de CLI adicionais estão planejados)
+- **RF12:** As consultas devem recomendar, no mínimo, um filtro por provider e/ou uma janela temporal. A API permite maior flexibilidade; futuras superfícies de CLI podem impor essas restrições por padrão
 
 ### Requisitos Não-Funcionais
 - **RNF01:** O sistema deve ser portável, funcionando de forma autônoma em qualquer máquina com Python ≥ 3.11 e dependências instaladas.
@@ -83,70 +83,79 @@ Esta seção lista os requisitos funcionais e não-funcionais especificados pro 
 Esta seção contempla documentações mais detalhadas sobre arquitetura, organização e funcionamento do sistema
 
 ### Visão integrada
-O sonec organiza a coleta, normalização, persistência e consulta de postagens de redes sociais por meio de um núcleo de domínio (core) que orquestra providers especializados, expondo funcionalidades por CLI e API Python. As consultas operam diretamente sobre o repositório canônico via ORM do Django, sem necessidade de arquivos intermediários. A arquitetura enfatiza uma superfície de uso única: o usuário opera pela CLI ou pela API, enquanto o core aplica deduplicação, mantém cursores incrementais e registra jobs de coleta. A persistência padrão é em SQLite com inicialização autônoma.
+O sonec organiza a coleta, normalização, persistência e consulta de postagens por meio de um núcleo de domínio (core) que orquestra providers especializados. Na versão atual, a inicialização do ambiente, a coleta, o status e a consulta são realizados pela API Python (ou pelos scripts de exemplo). As consultas operam diretamente sobre o repositório canônico via ORM do Django, sem necessidade de arquivos intermediários. O core aplica deduplicação, mantém cursores incrementais e registra jobs de coleta. A persistência padrão é em SQLite com inicialização autônoma.
 
 ### Módulos e responsabilidades
-O desenho modular foi concebido para garantir isolamento de responsabilidades, previsibilidade de uso e coerência semântica dos dados.
+O desenho modular foi implementado com isolamento claro de responsabilidades e nomes de módulos explícitos.
 
-- **CLI:** ponto de entrada para operação; expõe coleta, consulta e diagnóstico com retorno direto ao usuário. É adequada para uso interativo e automações simples por linha de comando.
-- **API Python:** superfície programática equivalente à CLI; expõe coleta e consulta retornando iteráveis/objetos compatíveis com o ORM, facilitando integrações em pipelines analíticos.
-- **Core (Domínio e Serviços):** coordena configuração, execução do runner, normalização, deduplicação, transações de persistência, avanço de cursores e registro de jobs com métricas.
-- **Providers (plug-ins por rede):** encapsulam autenticação quando aplicável, paginação, respeito a limites de taxa e conversão para o modelo canônico. Entregam lotes já normalizados ao core.
-- **Models (Django)**: provê o modelo canônico e a persistência transacional; inicializa SQLite sem configuração externa.
+- `sonec/cli.py` (CLI): interface Typer em evolução (não estável). Recomenda‑se utilizar a API Python para inicialização e demais operações.
+- `sonec/api.py` (API Python): superfície pública para scripts. Funções:
+  - `configure(db_url)`: configura Django e aplica migrações (SQLite por padrão).
+  - `collect(...)`: orquestra providers, normaliza e persiste, mantém `Cursor` e `FetchJob`.
+  - `query("posts", ...)`: consulta canônica com paginação por keyset (`created_at`, `id`).
+  - `status(...)`: snapshot de cursores e jobs recentes.
+- `sonec/core` (Domínio/Modelos): app Django com o esquema canônico e migrações. Modelos: `Provider`, `Source`, `Author`, `Post`, `Media`, `FetchJob`, `Cursor`.
+- `sonec/providers/base.py` (contratos): exceções padronizadas, estruturas canônicas (`Author`, `Post`, `Metrics`, `Entities`, `Media`) e interfaces (`ProviderOptions`, `ProviderSession`, `FetchBatch`, `Provider`).
+- `sonec/providers/registry.py` (registro): mapeamento nome→provider e resolução (`available`, `register`, `resolve`).
+- `sonec/providers/bluesky.py` (provider): implementação do Bluesky. Suporta busca por termo (`searchPosts`) e feed de autor, com autenticação opcional via App Password (env `BSKY_IDENTIFIER`, `BSKY_APP_PASSWORD`) usando `Bearer` em `api.bsky.app`.
+- `sonec/utils` (utilitários): `utils.time` (RFC 3339/UTC) e `utils.pagination` (tokens de keyset `after_key`).
 
-Abaixo segue um diagramático que ilustra a organização modular do projeto
+Diagrama de organização (módulos implementados)
 
 ```mermaid
 flowchart LR
-    subgraph USER["Usuário / Sistemas Integradores"]
-        CLI[CLI]
-        API[API Python]
-    end
+  subgraph API_SG["API (sonec/api.py)"]
+    CFG[configure]
+    COL[collect]
+    QRY[query]
+    ST[status]
+  end
 
-    subgraph CORE_SG["Core (Domínio e Serviços)"]
-        RUN[Runner / Orquestração]
-        NORM[Normalização & Deduplicação]
-        CJ[Cursores & Jobs]
-    end
+  subgraph CORE_SG["Core (sonec.core + utils)"]
+    MODELS["models.py (esquema canônico)"]
+    UTIL["utils: time, pagination"]
+    RUN["orquestração de coleta"]
+  end
 
-    subgraph PROV_SG["Providers (por rede)"]
-        P1[Bluesky]
-        Pn[Outros]
-    end
+  subgraph PROV_SG["Providers (sonec.providers)"]
+    BASE["base (contratos)"]
+    REG[registry]
+    BSKY["bluesky (App Password opcional)"]
+  end
 
-    subgraph DB_SG["Repositório (ORM Django)"]
-        DB[(SQLite - padrão)]
-    end
+  subgraph DB_SG["Repositório (ORM Django)"]
+    DB[(SQLite por padrão)]
+  end
 
-    CLI --> RUN
-    API --> RUN
-    RUN --> P1
-    RUN --> Pn
-    P1 --> NORM
-    Pn --> NORM
-    NORM --> CJ
-    NORM --> DB
-    CJ --> DB
+  CFG --> MODELS
+  COL --> REG
+  REG --> BSKY
+  BSKY --> RUN
+  RUN --> MODELS
+  QRY --> MODELS
+  ST --> MODELS
+  MODELS --> DB
+  UTIL -. suporte .- QRY
 ```
 
 ### Entidades principais
 A modelagem canônica busca representar postagens e metadados de forma uniforme, independentemente do provedor de origem. A seguir, descrevem-se as entidades, seus propósitos, atributos essenciais e invariantes de integridade.
 
 - **Provider**
-Deve identificar a rede de origem e suas capacidades operacionais. Mantém o vínculo conceitual de todos os dados de origem.
+Identifica a rede de origem e suas capacidades operacionais, mantendo o vínculo conceitual dos dados.
   - `name` (identificador lógico)
   - `version`
-  - `capabilities` (indicador de funcionalidades disponíves para o provider)
+  - `capabilities` (indicador de funcionalidades disponíveis)
 
 - **Source**
-Serve para definir o escopo de coleta por provedor (por exemplo, handle, query, lista, subreddit). unicidade do par (provider, external_id|descriptor) e associação inequívoca a um escopo.
+Define o escopo de coleta por provedor (por exemplo, handle, termo de busca, lista). A unicidade do par (`provider`, `descriptor`) assegura associação inequívoca a um escopo.
   - `provider` (FK), 
   - `external_id` ou `descriptor` (identidade no provedor), 
   - `label` (descrição).
 
 
 - **Author**
-Tem o objetivo de registrar a autoria das postagens de forma canônica. existência antes da criação do Post que referencia seu autor; unicidade por (provider, external_id).
+Registra a autoria de forma canônica. Deve existir antes da criação do `Post` que o referencia; unicidade por (`provider`, `external_id`).
     - `provider` (FK)
     - `external_id`, 
     - `handle`, 
@@ -154,8 +163,8 @@ Tem o objetivo de registrar a autoria das postagens de forma canônica. existên
     - `metadata` (JSON).
 
 - **Post**
-Funciona como núcleo informacional; representa a postagem e seus metadados essenciais. deduplicação por UNIQUE(provider, external_id); created_at em UTC; referência válida a Author.
-Índices mínimos: (provider, created_at DESC) e (author, created_at DESC).
+Entidade central que representa a postagem e seus metadados essenciais. Deduplicação por `UNIQUE(provider, external_id)`; `created_at` em UTC; referência válida a `Author`.
+Índices mínimos: (`provider`, `created_at` DESC) e (`author`, `created_at` DESC).
   - `id` (BigAuto), 
   - `provider` (FK), 
   - `external_id` (único por provedor), 
@@ -168,14 +177,14 @@ Funciona como núcleo informacional; representa a postagem e seus metadados esse
   - `entities` (JSON com hashtags, links, menções).
 
 - **Media**
-Armazena metadados de mídia associada a um Post. não armazena binários pesados; registra referência e descrição.
+Armazena metadados de mídia associada a um `Post`. Não armazena binários; registra referência e descrição.
   - `post` (FK), 
   - `kind` (imagem, vídeo, etc.), 
   - `url`, 
   - `metadata` (JSON).
 
 - **FetchJob**
-Objetivo de rastrear execuções de coleta para diagnóstico e auditoria. integridade temporal (início ≤ fim quando concluído) e consistência com o cursor correspondente.
+Registra execuções de coleta para diagnóstico e auditoria. Deve manter integridade temporal (início ≤ fim quando concluído) e consistência com o cursor correspondente.
   - `id`, 
   - `provider`, 
   - `source`, 
@@ -185,7 +194,7 @@ Objetivo de rastrear execuções de coleta para diagnóstico e auditoria. integr
   - `stats` (JSON com inseridos, conflitos, janelas temporais).
 
 - **Cursor**
-Serve para controlar a coleta incremental garantindo continuidade e evitando lacunas. avanço monotônico (o cursor não retrocede sem ação corretiva explícita).
+Controla a coleta incremental, garantindo continuidade e evitando lacunas (avanço monotônico; o cursor não retrocede sem ação corretiva explícita).
   - `provider`, 
   - `source`, 
   - `position` (string/JSON conforme política do provedor), 
@@ -268,40 +277,36 @@ erDiagram
 ```
 
 ### Fluxo de uso por um usuário
-O fluxo de uso consolida a experiência esperada: o usuário interage apenas com a CLI ou com a API Python; o core gerencia o trabalho pesado e o repositório fica imediatamente consultável após cada ciclo de coleta.
+O fluxo de uso consolida a experiência esperada. Na versão atual, a inicialização do ambiente, a coleta, o status e a consulta são realizados pela API Python (ou pelos scripts de exemplo). O núcleo gerencia a normalização e a persistência, deixando o repositório imediatamente consultável após cada ciclo de coleta.
 
 ```mermaid
 flowchart TD
-    START[Usuario inicia acao]
-    DECIDE{Escolha da interface}
-    CLI_PATH[Executa sonec collect <provider>]
-    API_PATH[Chama collect provider]
-    CONF[Resolver configuracao]
+    START[Usuário inicia]
+    DECIDE{Interface}
+    
+    API_COLLECT[API: collect]
+    CONF[Configurar ambiente]
     CUR[Carregar cursor]
-    FETCH[Provider fetch since cursor]
-    NORM[Normalizar para modelo canonico]
-    PERSIST[Persistencia transacional e deduplicacao]
-    UPDATE[Atualizar cursor e registrar FetchJob]
-    DECIDE2{Usuario consulta dados}
-    CLI_Q[Executa sonec query posts]
-    API_Q[Chama query posts]
-    OUT1[Resultados na saida padrao]
-    OUT2[Objetos ORM]
+    FETCH[Provider.fetch_since]
+    NORM[Normalizar canônico]
+    PERSIST[Persistência e deduplicação]
+    UPDATE[Atualizar cursor e FetchJob]
+    DECIDE2{Consulta}
+    API_Q[API: query]
+    OUT2[Linhas/Objetos ORM]
 
     START --> DECIDE
-    DECIDE -->|CLI| CLI_PATH
-    DECIDE -->|API| API_PATH
-    CLI_PATH --> CONF
-    API_PATH --> CONF
+    
+    DECIDE -->|API| API_COLLECT
+    
+    API_COLLECT --> CONF
     CONF --> CUR
     CUR --> FETCH
     FETCH --> NORM
     NORM --> PERSIST
     PERSIST --> UPDATE
     UPDATE --> DECIDE2
-    DECIDE2 -->|CLI| CLI_Q
     DECIDE2 -->|API| API_Q
-    CLI_Q --> OUT1
     API_Q --> OUT2
 ```
 
@@ -320,10 +325,10 @@ Para reforçar a operação interna, o ciclo de coleta segue etapas definidas e 
 
 6. Atualização do cursor com a posição de continuidade e registro do FetchJob com estatísticas.
 
-7. Disponibilização imediata dos dados para consulta na CLI e na API.
+7. Disponibilização imediata dos dados para consulta pela API.
 
 ### Observações
-A deduplicação em Post é garantida por constraint natural e aplicada no momento da persistência; o runner trabalha com lotes normalizados para reduzir a sobrecarga de round-trips e torná-la previsível. As consultas recomendadas exigem pelo menos provider e/ou intervalo temporal para evitar varreduras extensas, sendo priorizada paginação por keyset (ordenada por created_at e id) nas superfícies de CLI e API. As entidades FetchJob e Cursor asseguram rastreabilidade e incrementalidade do processo, permitindo auditoria do que foi coletado, quando e com qual resultado.
+A deduplicação em `Post` é garantida por restrição natural e aplicada no momento da persistência. O runner opera com lotes normalizados para reduzir a sobrecarga de transações. Recomenda-se que consultas especifiquem, no mínimo, o provider e/ou um intervalo temporal, evitando varreduras extensas; é priorizada paginação por keyset (ordenada por `created_at` e `id`). As entidades `FetchJob` e `Cursor` asseguram rastreabilidade e incrementalidade do processo, permitindo auditoria do que foi coletado, quando e com qual resultado.
 
 ### Glossário
 - **API Python**
@@ -339,7 +344,7 @@ Conjunto de itens retornados por um provider em uma chamada de coleta. Processad
 Inserção em lote no banco, reduzindo round-trips e sobrecarga de transação. Usado em conjunto com deduplicação por constraint.
 
 - **CLI (Command-Line Interface)**
-Interface de linha de comando do sonec. Ponto de entrada para coleta, consulta e diagnóstico, com resultados diretamente utilizáveis na saída padrão.
+Interface de linha de comando do `sonec`, em evolução e não estável. Recomenda‑se utilizar a API Python para inicialização e demais operações. Comandos adicionais para coleta, consulta e diagnóstico estão previstos.
 
 - **Collected_at**
 Timestamp de coleta local atribuído a um Post, em UTC. Diferencia-se de created_at (tempo de criação no provedor).
@@ -405,7 +410,7 @@ Entidade central que representa uma postagem. Identificada por UNIQUE(provider, 
 Identidade da rede social de origem (por exemplo, Bluesky). Também se refere ao componente de software (provider plug-in) que implementa a coleta e a normalização.
 
 - **Query** (consulta interna)
-Operação exposta por CLI/API para recuperar entidades do repositório canônico. Deve respeitar filtros mínimos e prioriza paginação por keyset.
+Operação exposta pela API para recuperar entidades do repositório canônico. Recomenda‑se fornecer filtros mínimos (provider e/ou intervalo temporal). Prioriza paginação por keyset.
 
 - **Rate** **limit**
 Limitação imposta por provedores de API quanto a número de chamadas por intervalo de tempo. Gerenciada no nível do provider.
@@ -426,13 +431,13 @@ Escopo de coleta dentro de um provider (por exemplo, um handle, um termo de busc
 SGBD padrão utilizado para execução autônoma local. Adequado para pequena e média escala, com zero configuração adicional.
 
 - **Status** (comando)
-Comando da CLI que exibe estado de cursores, jobs recentes e métricas operacionais, auxiliando diagnóstico e acompanhamento da coleta.
+Operação de diagnóstico que exibe estado de cursores, jobs recentes e métricas operacionais. Disponível via API; comando de CLI correspondente está planejado.
 
 - **Transação**
 Unidade atômica de persistência usada na coleta e na inserção em lote. Garante consistência mesmo em caso de falhas intermediárias.
 
 - **UNIQUE**(provider, external_id)
-Restrição de unicidade aplicada a Post para garantir deduplicação e idempotência da coleta.
+Restrição de unicidade aplicada a `Post` para garantir deduplicação e idempotência da coleta.
 
 - **UTC**
 Padrão de fuso horário para created_at e collected_at, assegurando consistência temporal nas consultas e comparações.
