@@ -1,4 +1,4 @@
-# `sonec`
+# sonec: Social Network Collectors
 
 ## Descrição inicial
 
