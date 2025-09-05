@@ -214,9 +214,8 @@ erDiagram
     SOURCE {
         int    id PK
         string provider FK
-        string descriptor  "identidade do escopo (handle/query/etc.)"
+        string descriptor
         string label
-        UNIQUE(provider, descriptor)
     }
 
     AUTHOR {
@@ -226,7 +225,6 @@ erDiagram
         string handle
         string display_name
         json   metadata
-        UNIQUE(provider, external_id)
     }
 
     POST {
@@ -240,9 +238,6 @@ erDiagram
         datetime collected_at
         json   metrics
         json   entities
-        UNIQUE(provider, external_id)
-        INDEX(provider, created_at)
-        INDEX(author_id, created_at)
     }
 
     MEDIA {
@@ -254,22 +249,21 @@ erDiagram
     }
 
     FETCHJOB {
-        int     id PK
-        string  provider FK
-        int     source_id FK
+        int      id PK
+        string   provider FK
+        int      source_id FK
         datetime started_at
         datetime finished_at
-        string  status
-        json    stats
+        string   status
+        json     stats
     }
 
     CURSOR {
-        int     id PK
-        string  provider FK
-        int     source_id FK
-        string  position
+        int      id PK
+        string   provider FK
+        int      source_id FK
+        string   position
         datetime updated_at
-        UNIQUE(provider, source_id)
     }
 ```
 
