@@ -272,21 +272,37 @@ O fluxo de uso consolida a experiência esperada: o usuário interage apenas com
 
 ```mermaid
 flowchart TD
-    A[Usuário inicia ação] --> B{Escolha da interface}
-    B -->|CLI| C[Executa 'sonec collect <provider> ...']
-    B -->|API Python| D[Chama collect(provider, ...)]
-    C --> E[Core resolve configuração]
-    D --> E
-    E --> F[Carrega Cursor (provider, source)]
-    F --> G[Provider.fetch_since(cursor,...)]
-    G --> H[Normalização para modelo canônico]
-    H --> I[Persistência transacional + dedup]
-    I --> J[Atualiza Cursor e registra FetchJob]
-    J --> K{Usuário consulta dados}
-    K -->|CLI|' L[Executa 'sonec query posts ...']
-    K -->|API|' M[Chama query('posts', **filtros)]
-    L --> N[Resultados em saída padrão]
-    M --> O[Objetos/iteráveis ORM]
+    START[Usuario inicia acao]
+    DECIDE{Escolha da interface}
+    CLI_PATH[Executa sonec collect <provider>]
+    API_PATH[Chama collect provider]
+    CONF[Resolver configuracao]
+    CUR[Carregar cursor]
+    FETCH[Provider fetch since cursor]
+    NORM[Normalizar para modelo canonico]
+    PERSIST[Persistencia transacional e deduplicacao]
+    UPDATE[Atualizar cursor e registrar FetchJob]
+    DECIDE2{Usuario consulta dados}
+    CLI_Q[Executa sonec query posts]
+    API_Q[Chama query posts]
+    OUT1[Resultados na saida padrao]
+    OUT2[Objetos ORM]
+
+    START --> DECIDE
+    DECIDE -->|CLI| CLI_PATH
+    DECIDE -->|API| API_PATH
+    CLI_PATH --> CONF
+    API_PATH --> CONF
+    CONF --> CUR
+    CUR --> FETCH
+    FETCH --> NORM
+    NORM --> PERSIST
+    PERSIST --> UPDATE
+    UPDATE --> DECIDE2
+    DECIDE2 -->|CLI| CLI_Q
+    DECIDE2 -->|API| API_Q
+    CLI_Q --> OUT1
+    API_Q --> OUT2
 ```
 
 ### Ciclo de coleta
