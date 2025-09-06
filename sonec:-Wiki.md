@@ -200,7 +200,7 @@ Controla a coleta incremental, garantindo continuidade e evitando lacunas (avan�
   - `updated_at`
 
 ### Modelo de dados
-O diagrama abaixo expressa o núcleo relacional do `sonec`, destacando chaves naturais e cardinalidades.
+O diagrama abaixo expressa o modelo relacional canônico do `sonec`, destacando entidades, relacionamentos e domínios envolvidos na definição conceitual do sistema.
 
 ```mermaid
 erDiagram
