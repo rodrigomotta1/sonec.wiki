@@ -329,10 +329,10 @@ Para reforçar a operação interna, o ciclo de coleta segue etapas definidas e 
 ### Observações
 A deduplicação em `Post` é garantida por restrição natural e aplicada no momento da persistência. O runner opera com lotes normalizados para reduzir a sobrecarga de transações. Recomenda-se que consultas especifiquem, no mínimo, o provider e/ou um intervalo temporal, evitando varreduras extensas; é priorizada paginação por keyset (ordenada por `created_at` e `id`). As entidades `FetchJob` e `Cursor` asseguram rastreabilidade e incrementalidade do processo, permitindo auditoria do que foi coletado, quando e com qual resultado.
 
-## Manual de Utilização (Usuários Contemplados)
+## Manual de Utilização para Usuários Contemplados
 
 ```
-Guia de Instruções:
+Guia de Instruções: Inicializar ambiente
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Para Inicializar o ambiente e o banco de dados faça o seguinte:
 Passo 1: Prepare o ambiente Python (ver README.md) e instale o projeto no modo de desenvolvimento ou como pacote:
@@ -356,7 +356,7 @@ Se ocorrer erro de permissão no arquivo SQLite {
 }
 ```
 ```
-Guia de Instruções:
+Guia de Instruções: Realizar coleta em provider específico
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Para Coletar postagens do Bluesky por termo de busca faça:
 Passo 1: Defina as credenciais do Bluesky (App Password - ver README.md) para evitar 403 no endpoint público.
@@ -384,7 +384,7 @@ Se não houver itens na janela temporal definida {
 }
 ```
 ```
-Guia de Instruções:
+Guia de Instruções: Realizar consulta sobre postagens persistidas
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Para Consultar postagens persistidas faça:
 Passo 1: Configure o runtime: `api.configure(...)`.
@@ -408,7 +408,7 @@ Se o conjunto for muito grande em SQLite {
 }
 ```
 ```
-Guia de Instruções:
+Guia de Instruções: Verificar status de coletas solicitadas
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Para Ver o status de cursores e jobs faça:
 Passo 1: Configure o runtime: `api.configure(...)`.
@@ -425,30 +425,9 @@ Se nenhuma linha for exibida em `cursors` ou `jobs` {
   Então faça: execute uma coleta para o par (provider, source) e repita o `status`.
 }
 ```
-```
-Guia de Instruções:
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-Para Realizar análise com visualização faça:
-Passo 1: Instale a biblioteca de gráficos (opcional): `pip install matplotlib`.
-Passo 2: Defina credenciais do Bluesky (recomendado) e configure o runtime.
-Passo 3: Execute `examples/bluesky/collect_and_visualize.py` informando o termo e, se desejado, uma janela temporal bem definida (`--since/--until`).
-- Ex.: `python examples/bluesky/collect_and_visualize.py --q "termo" --since 2025-05-01T00:00:00Z --until 2025-05-07T23:59:59Z --limit-collect 1000`
-Passo 4: Inspecione os PNGs salvos no diretório `--out` (padrão: `examples/out`).
 
->>> Alternativas: use `examples/bluesky/collect_and_analyze.py` para um resumo textual (“Top accounts by total likes”) quando gráficos não forem necessários.
->>> Para recortes temporais finos, prefira passar `--since/--until` (RFC3339/UTC) em vez de somente `--days`.
-
-Exceções ou potenciais problemas:
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-Se `matplotlib` não estiver instalado {
-  Então faça: instale com `pip install matplotlib` ou execute o exemplo de análise textual.
-}
-Se os gráficos saírem vazios ou com poucos dados {
-  Então faça: amplie o período temporal e/ou aumente `--limit-collect` para que a paginação percorra a janela.
-}
 ```
-```
-Guia de Instruções:
+Guia de Instruções: Implementar novos providers
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Para Estender com um novo provider (desenvolvedoras/es) faça:
 Passo 1: Implemente uma classe que cumpra o contrato em `sonec.providers.base.Provider` (`configure`, `fetch_since`) e produza itens canônicos (Author, Post, Metrics, Entities).
@@ -456,7 +435,6 @@ Passo 2: Registre o provider no `sonec.providers.registry` (nome → classe).
 Passo 3: Configure o runtime e teste a coleta: `api.collect(provider="<nome>", ...)`.
 Passo 4: Valide a persistência/consulta: `api.query("posts", provider="<nome>", limit=10)`.
 
->>> Alternativas: consulte o `IMPLEMENTATION_GUIDE.md` para detalhes do contrato (capabilities, erros padronizados, paginação e formato canônico).
 >>> Em redes com limites estritos, projete `fetch_since` para respeitar orçamentos de rate limit e produzir `next_cursor` consistente.
 
 Exceções ou potenciais problemas:
