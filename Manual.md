@@ -329,6 +329,146 @@ Para reforçar a operação interna, o ciclo de coleta segue etapas definidas e 
 ### Observações
 A deduplicação em `Post` é garantida por restrição natural e aplicada no momento da persistência. O runner opera com lotes normalizados para reduzir a sobrecarga de transações. Recomenda-se que consultas especifiquem, no mínimo, o provider e/ou um intervalo temporal, evitando varreduras extensas; é priorizada paginação por keyset (ordenada por `created_at` e `id`). As entidades `FetchJob` e `Cursor` asseguram rastreabilidade e incrementalidade do processo, permitindo auditoria do que foi coletado, quando e com qual resultado.
 
+## Manual de Utilização (Usuários Contemplados)
+
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Inicializar o ambiente e o banco de dados faça o seguinte:
+Passo 1: Prepare o ambiente Python (ver README.md) e instale o projeto no modo de desenvolvimento ou como pacote:
+- `python -m pip install -e .` ou `python -m pip install -e .[dev]`
+Passo 2: Escolha o banco de dados. Por padrão, usa-se SQLite local em `./sonec.sqlite3`. Para outro banco, defina a variável `DATABASE_URL` (ex.: PostgreSQL).
+- Windows PowerShell: `$env:DATABASE_URL = "sqlite:///./sonec.sqlite3"`
+- bash/zsh: `export DATABASE_URL="sqlite:///./sonec.sqlite3"`
+Passo 3: Configure o runtime por API (uma vez por processo) antes de qualquer operação:
+- Python: `from sonec import api; info = api.configure()`
+
+>>> Alternativas: usar `api.configure("sqlite:///./sonec.sqlite3")` para definirem explicitamente um arquivo SQLite em disco.
+>>> Em ambientes de produção/escala, prefira PostgreSQL via `DATABASE_URL`.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se ocorrer `RuntimeError: Django settings are not configured` {
+  Então faça: chame `api.configure(...)` no início do script antes de `collect`, `query` ou `status`.
+}
+Se ocorrer erro de permissão no arquivo SQLite {
+  Então faça: aponte `DATABASE_URL` para um caminho com permissão de escrita (ex.: `sqlite:///C:/.../sonec.sqlite3`).
+}
+```
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Coletar postagens do Bluesky por termo de busca faça:
+Passo 1: Defina as credenciais do Bluesky (App Password - ver README.md) para evitar 403 no endpoint público.
+- PowerShell: `$env:BSKY_IDENTIFIER="seu-handle.bsky.social"; $env:BSKY_APP_PASSWORD="xxxx-xxxx-xxxx-xxxx"`
+- bash/zsh: `export BSKY_IDENTIFIER=...; export BSKY_APP_PASSWORD=...`
+Passo 2: Configure o runtime: `api.configure(...)`.
+Passo 3: Chame `api.collect` com `provider="bluesky"` e `q="<termo>"` (e parâmetros opcionais):
+- Ex.: `api.collect(provider="bluesky", q="evento2025", limit=500, page_limit=50)`
+Passo 4: (Opcional) Defina uma janela temporal local com `since_utc`/`until_utc` (RFC3339/UTC). O sonec aplica o filtro no momento da persistência.
+- Ex.: `api.collect(provider="bluesky", q="evento2025", since_utc="2025-05-01T00:00:00Z", until_utc="2025-05-07T23:59:59Z", limit=2000)`
+
+>>> Maneiras alternativas: coletar por autor com `source="@handle"` em vez de `q`. Em cenários focados em contas específicas, `source` tende a produzir amostras mais coerentes que busca aberta por termo.
+>>> Em janelas curtas (e recentes), um `limit` menor pode ser suficiente. Para períodos mais longos, aumente `limit` para percorrer páginas suficientes “para trás”.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se o retorno for `403 Forbidden` sem Bearer {
+  Então faça: autentique com App Password (variáveis de ambiente) ou passe programaticamente `extras={"auth":{"identifier":"...","password":"..."}}`.
+}
+Se o retorno for `401` na autenticação {
+  É porque: credenciais inválidas; gere uma nova App Password em `bsky.app` → Settings → App passwords.
+}
+Se não houver itens na janela temporal definida {
+  Então faça: verifique o termo/handle e a janela (`since_utc`/`until_utc`); aumente `limit` para garantir que a paginação alcance o período desejado.
+}
+```
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Consultar postagens persistidas faça:
+Passo 1: Configure o runtime: `api.configure(...)`.
+Passo 2: Use `api.query("posts", ...)` com filtros mínimos recomendados: `provider` e/ou intervalo `since_utc`/`until_utc`.
+- Ex.: `page = api.query("posts", provider="bluesky", since_utc="2025-05-01", limit=50, as_dict=True)`
+Passo 3: Pagine por keyset usando `after_key` retornado:
+- Ex.: `next_page = api.query("posts", provider="bluesky", after_key=page["next_after_key"], limit=50, as_dict=True)`
+Passo 4: (Opcional) Projete colunas com `project=[...]` para reduzir o payload.
+- Ex.: `project=["id","created_at","text"]`.
+
+>>> Alternativas: retorne ORM (`as_dict=False`) para integrações mais ricas; combine filtros por `author` (`@handle`, `external_id` ou id numérico) e `contains` (substring no texto) para refinar a seleção.
+>>> Em análises exploratórias, scripts utilitários estão disponíveis em `examples/bluesky/status_e_consulta.py`.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se `after_key` inválido for informado {
+  Então faça: reinicie a paginação sem `after_key` e regenere o fluxo.
+}
+Se o conjunto for muito grande em SQLite {
+  Então faça: restrinja filtros (provider/tempo) e/ou migre para PostgreSQL via `DATABASE_URL`.
+}
+```
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Ver o status de cursores e jobs faça:
+Passo 1: Configure o runtime: `api.configure(...)`.
+Passo 2: Chame `api.status(provider=?, source=?, limit_jobs=10)` e interprete os resultados.
+- Cursors: (provider, source, cursor, updated_at)
+- Jobs: (id, provider, source, started_at, finished_at, status, stats)
+
+>>> Alternativas: utilize `examples/bluesky/status_e_consulta.py status --provider bluesky` para saída tabular rápida na linha de comando.
+>>> Em ambientes de produção, monitore `status` após execuções de coleta para auditoria e diagnóstico.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se nenhuma linha for exibida em `cursors` ou `jobs` {
+  Então faça: execute uma coleta para o par (provider, source) e repita o `status`.
+}
+```
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Realizar análise com visualização faça:
+Passo 1: Instale a biblioteca de gráficos (opcional): `pip install matplotlib`.
+Passo 2: Defina credenciais do Bluesky (recomendado) e configure o runtime.
+Passo 3: Execute `examples/bluesky/collect_and_visualize.py` informando o termo e, se desejado, uma janela temporal bem definida (`--since/--until`).
+- Ex.: `python examples/bluesky/collect_and_visualize.py --q "termo" --since 2025-05-01T00:00:00Z --until 2025-05-07T23:59:59Z --limit-collect 1000`
+Passo 4: Inspecione os PNGs salvos no diretório `--out` (padrão: `examples/out`).
+
+>>> Alternativas: use `examples/bluesky/collect_and_analyze.py` para um resumo textual (“Top accounts by total likes”) quando gráficos não forem necessários.
+>>> Para recortes temporais finos, prefira passar `--since/--until` (RFC3339/UTC) em vez de somente `--days`.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se `matplotlib` não estiver instalado {
+  Então faça: instale com `pip install matplotlib` ou execute o exemplo de análise textual.
+}
+Se os gráficos saírem vazios ou com poucos dados {
+  Então faça: amplie o período temporal e/ou aumente `--limit-collect` para que a paginação percorra a janela.
+}
+```
+```
+Guia de Instruções:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Para Estender com um novo provider (desenvolvedoras/es) faça:
+Passo 1: Implemente uma classe que cumpra o contrato em `sonec.providers.base.Provider` (`configure`, `fetch_since`) e produza itens canônicos (Author, Post, Metrics, Entities).
+Passo 2: Registre o provider no `sonec.providers.registry` (nome → classe).
+Passo 3: Configure o runtime e teste a coleta: `api.collect(provider="<nome>", ...)`.
+Passo 4: Valide a persistência/consulta: `api.query("posts", provider="<nome>", limit=10)`.
+
+>>> Alternativas: consulte o `IMPLEMENTATION_GUIDE.md` para detalhes do contrato (capabilities, erros padronizados, paginação e formato canônico).
+>>> Em redes com limites estritos, projete `fetch_since` para respeitar orçamentos de rate limit e produzir `next_cursor` consistente.
+
+Exceções ou potenciais problemas:
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Se itens duplicados aparecerem {
+  É porque: a chave natural `(provider, external_id)` não está estável; corrija o mapeamento de `external_id` na normalização.
+}
+Se o registro do provider falhar em `resolve(name)` {
+  Então faça: verifique o `registry.register(...)` e colisões de nome; use nomes em minúsculas coerentes com a convenção do projeto.
+}
+```
+
 ### Glossário
 - **API Python**
 Superfície programática do sonec para integração em scripts e aplicações. Expõe operações de coleta e consulta, retornando objetos/iteráveis compatíveis com o ORM.
